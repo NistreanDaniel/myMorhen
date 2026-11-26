@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "updatedAt": "2026-11-25",
+  "country": "MD",
+  "currency": "MDL",
+  "tariffs": [
+    {
+      "kind": "gas",
+      "unit": "m³",
+      "price": 24.202,
+      "vatIncluded": false,
+      "vatRate": null,
+      "provider": "Energocom (serviciu public)",
+      "regions": ["*"],
+      "regionLabel": "Toată țara, joasă presiune",
+      "effectiveFrom": "2026-10-01",
+      "approvedOn": "2026-09-28",
+      "source": "HCA ANRE nr. 578 din 28.09.2026",
+      "sourceUrl": "https://anre.md/gaze-naturale-3-205"
+    },
+    {
+      "kind": "electricity",
+      "unit": "kWh",
+      "price": 3.56,
+      "vatIncluded": false,
+      "vatRate": null,
+      "provider": "Premier Energy",
+      "regions": ["*"],
+      "regionLabel": "Centru și sud",
+      "effectiveFrom": "2026-03-31",
+      "approvedOn": "2026-03-31",
+      "source": "Hotărârea ANRE nr. 222 din 31.03.2026",
+      "sourceUrl": "https://anre.md/energie-electrica-3-290"
+    },
+    {
+      "kind": "electricity",
+      "unit": "kWh",
+      "price": 3.95,
+      "vatIncluded": false,
+      "vatRate": null,
+      "provider": "FEE Nord",
+      "regions": ["*"],
+      "regionLabel": "Nord",
+      "effectiveFrom": "2026-03-31",
+      "approvedOn": "2026-03-31",
+      "source": "Hotărârea ANRE nr. 224 din 31.03.2026",
+      "sourceUrl": "https://anre.md/energie-electrica-3-290"
+    },
+    {
+      "kind": "electricity",
+      "unit": "kWh",
+      "price": 4.58,
+      "vatIncluded": false,
+      "vatRate": null,
+      "provider": "Premier Energy",
+      "regions": ["*"],
+      "regionLabel": "Centru și sud",
+      "effectiveFrom": null,
+      "approvedOn": "2026-11-25",
+      "source": "Aprobat de ANRE la 25.11.2026, intră în vigoare după publicarea în Monitorul Oficial",
+      "sourceUrl": "https://voceabasarabiei.md/energia-electrica-se-scumpeste-semnificativ-noile-tarife-aprobate-de-anre/"
+    },
+    {
+      "kind": "electricity",
+      "unit": "kWh",
+      "price": 4.99,
+      "vatIncluded": false,
+      "vatRate": null,
+      "provider": "FEE Nord",
+      "regions": ["*"],
+      "regionLabel": "Nord",
+      "effectiveFrom": null,
+      "approvedOn": "2026-11-25",
+      "source": "Aprobat de ANRE la 25.11.2026, intră în vigoare după publicarea în Monitorul Oficial",
+      "sourceUrl": "https://voceabasarabiei.md/energia-electrica-se-scumpeste-semnificativ-noile-tarife-aprobate-de-anre/"
+    },
+    {
+      "kind": "water_cold",
+      "unit": "m³",
+      "price": 20.66,
+      "vatIncluded": false,
+      "vatRate": null,
+      "provider": "Apă-Canal Chișinău",
+      "regions": ["Chișinău"],
+      "regionLabel": "Chișinău, consumatori casnici",
+      "effectiveFrom": "2026-08-06",
+      "approvedOn": "2026-08-04",
+      "components": [
+        { "label": "Apă potabilă", "price": 14.03 },
+        { "label": "Canalizare", "price": 6.63 }
+      ],
+      "source": "Hotărârea ANRE nr. 479 din 04.08.2026 (MO nr. 359-362, 06.08.2026)",
+      "sourceUrl": "https://www.acc.md/tarif-serviciu-apa"
+    }
+  ]
+}

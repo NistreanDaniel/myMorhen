@@ -5,10 +5,8 @@ All data is stored locally in SQLite (expo-sqlite). No backend, no cloud.
 ===============================================================
 # CORE RULES
 ===============================================================
-
 - TypeScript strict, no `any`
-- Use expo-sqlite MODERN API only: openDatabaseAsync, runAsync, getAllAsync, 
-  getFirstAsync, withTransactionAsync, execAsync
+- Use expo-sqlite MODERN API only: openDatabaseAsync, runAsync, getAllAsync, getFirstAsync, withTransactionAsync, execAsync
 - Consumption is COMPUTED, not stored in DB
 - Price is saved in readings.price_at_reading at insert time
 - Zustand for global state, custom hooks for data fetching
@@ -16,361 +14,115 @@ All data is stored locally in SQLite (expo-sqlite). No backend, no cloud.
 - SafeAreaView on every screen, KeyboardAvoidingView on input screens
 - date-fns for all dates, expo-crypto for UUIDs
 - formatCurrency for money, formatNumber for numbers
-- Follow file structure: src/db, src/store, src/types, src/utils, src/screens, 
-  src/components, src/navigation, src/theme
-- Ask before installing new dependencies
+- File structure: src/api, src/db, src/store, src/types, src/utils, src/forms, src/screens, src/components/ui, src/components/ios, src/components/overview, src/components/utility, src/navigation, src/theme, src/hooks
 - One step at a time, wait for confirmation before next step
+
+===============================================================
+# CURRENCY (MDL only, extensible)
+===============================================================
+- Only MDL (Leul Moldovenesc) is available. No currency picker in Settings (read-only row).
+- `SUPPORTED_CURRENCIES = ['MDL']` + `AppCurrency` type in src/types — add RON/EUR there later, never hardcode elsewhere.
+- `formatCurrency(value, currency = 'MDL')` uses `Intl.NumberFormat('ro-MD')` parts and renders "1 234,56 MDL" (space thousands, comma decimals, ISO code suffix).
+
+===============================================================
+# DATA ENTRY FLOW — "ONE-STOP-SHOP" (no separate modals)
+===============================================================
+- There is NO AddReading modal and NO FAB. Dashboard card tap → UtilityDetailScreen.
+- UtilityDetailScreen (src/screens/UtilityDetailScreen.tsx) contains EVERYTHING for one utility, in this order:
+  1. AddReadingSection — react-hook-form + zod (src/forms/addReadingSchema.ts): index, price (MDL, prefilled from the last reading's price_at_reading), date picker, optional note,
+     LIVE preview of consumption + cost before saving. Warn (Alert) when index < last reading. The typed price is stored on the reading.
+  2. UtilityReminderSection — Switch + day-of-month + hour; schedules/cancels the per-utility notification.
+  3. BarChart — consumption, last 12 months.
+  4. Recent readings — ReadingRow: date (top-left), index (top-right), consumption + cost (bottom-left), note (footnote).
+- Components live in src/components/utility. Screen uses `Screen underNativeHeader` + KeyboardAvoidingView.
+- Stack screens with a native header MUST NOT combine `headerLargeTitle` with `headerBlurEffect` (RNScreens warning + freeze).
+
+===============================================================
+# UTILITIES — USER-DEFINED (DB version 4)
+===============================================================
+- `utilities` columns: id, location_id, name (free text), unit (free text), kind, created_at.
+  `kind` ∈ 'water_cold' | 'water_hot' | 'gas' | 'electricity' | 'custom' (type `UtilityKind`).
+  There is NO `type` column anymore. Partial unique index: one utility per system kind per location;
+  'custom' is unlimited. `kind` drives icon/color (`utilityIcon(u)`, `utilityColor(u)`) and gas estimation (`kind === 'gas'`).
+- ALWAYS display `utility.name` and `utility.unit` — never `UTILITY_LABELS[...]`/`UTILITY_UNITS[...]` (those are only presets for seed/prefill).
+- Settings → "Gestionare utilități" → ManageUtilitiesScreen (push, title 'Utilități'): inset grouped list
+  (icon + name + unit), tap → UtilityDetail, swipe-left → Editează (name/unit only, not kind) or Șterge with destructive Alert
+  (deletes readings, prices, reminder; `useAppStore.removeUtility` cancels the OS notification first). Last row "Adaugă utilitate".
+- AddUtilityScreen (formSheet, title 'Adaugă utilitate'): Categorie chips (4 system + "Alta", selecting prefills name/unit),
+  Nume Input, Unitate chips `UNIT_PRESETS` (m³/kWh/Gcal) + "Altele" → Input, Reminder Switch (default ON) + day + hour.
+  Header: "Anulează" / "Adaugă". Blocks duplicate system kind via `hasUtilityOfKind`. Save = `addUtility` (creates price row 0)
+  → `saveUtilityReminder` if ON → haptic success → goBack.
+- Backup payload version 2 (name/unit/kind); import still accepts v1 by mapping type → name/unit/kind.
 
 ===============================================================
 # DESIGN PHILOSOPHY — iOS-NATIVE FIRST
 ===============================================================
+The app MUST feel like a native iOS app built by Apple. Match Apple's Human Interface Guidelines (HIG) for iOS 17+/18+.
+When in doubt, ask: "How would Apple design this?"
+Use `Platform.select({ ios: ..., android: ... })` where needed, but iOS is primary target.
 
-The app MUST feel like a native iOS app built by Apple. Every screen, 
-component, animation, and interaction must match Apple's Human Interface 
-Guidelines (HIG) for iOS 17+/18+.
+## Navigation (4 Tabs: Overview, Dashboard, Stats, Settings)
+- Use `@react-navigation/native-stack`. There is NO History tab — readings live on UtilityDetail.
+- iOS tab bar: `createNativeBottomTabNavigator` from `@react-navigation/bottom-tabs/unstable` (real UITabBar / Liquid Glass, SF Symbols). Do NOT use a JS blur tab bar or expo-blur.
+- Android tab bar: `@react-navigation/bottom-tabs` JS navigator, no blur, not absolutely positioned.
+- Each tab root is its own native stack with a compact title (`headerLargeTitle: false`, `tabRootHeaderOptions`). A large title leaves an empty bar above the text. No `headerBlurEffect`. Titles are NOT drawn as in-content Text.
+- Push screens: plain native header, `headerTintColor: systemBlue`, native back button. MUST NOT combine `headerLargeTitle` with `headerBlurEffect`.
+- Modals: `presentation: 'formSheet'` for LocationPicker and AddUtility. Date/time/reminder/edit pickers use `PickerSheet` (bottom sheet, Anulează / Gata) with `DateTimePicker display="spinner"` on iOS.
+- Readings: tap or swipe a row on UtilityDetail to edit (index, date, note) or delete. Utilities: swipe on ManageUtilities, or header „Editează” on UtilityDetail, to rename name/unit (kind stays fixed).
 
-When in doubt about a design decision, ask: "How would Apple design this?"
-
-## Platform detection
-- Use `Platform.OS === 'ios'` for iOS-specific behavior
-- For Android, provide a graceful fallback (Material-ish) but iOS is the 
-  primary target
-- Use `Platform.select({ ios: ..., android: ... })` where needed
-
-===============================================================
-# NAVIGATION — iOS NATIVE STYLE
-===============================================================
-
-## Bottom Tab Bar (MUST match iOS native)
-- Use `@react-navigation/bottom-tabs` with these iOS-native settings:
-  * `tabBarStyle`: translucent glass effect
-    - iOS: use `expo-blur` (BlurView) as `tabBarBackground`
-    - Blur intensity ~80-100, tint 'systemChromeMaterial' (light) / 
-      'systemChromeMaterialDark' (dark)
-    - Position: absolute, bottom: 0
-    - Border top: hairline (StyleSheet.hairlineWidth) with subtle color
-  * Height: ~49pt on iOS (+ safe area bottom inset)
-  * Icons: Ionicons with filled variant when focused, outline when not
-  * Labels: ~10pt, system font, weight 500 when focused
-  * Active tint: iOS system blue (#007AFF) or per-utility accent
-  * Inactive tint: system gray (#8E8E93 light / #8E8E93 dark)
-- Include safe area insets (useSafeAreaInsets from react-native-safe-area-context)
-- Tab bar must FLOAT above content with blur (iOS 15+ style), content 
-  scrolls underneath
-- Install `expo-blur` and `expo-linear-gradient` for glass effect
-
-## Navigation Stack (MUST match iOS native)
-- Use `@react-navigation/native-stack` (NOT the JS stack)
-- Settings:
-  * `headerLargeTitle: true` where appropriate (Dashboard, History, Stats)
-  * `headerTransparent: false` unless specifically needed
-  * `headerBlurEffect: 'systemChromeMaterial'` (iOS blur on header)
-  * `headerBackTitleVisible: false` (or 'Back' on iOS 17+)
-  * `headerTintColor`: iOS system blue (#007AFF)
-  * `headerTitleStyle`: fontWeight '600', fontSize 17
-  * `animation: 'default'` (iOS slide from right)
-  * `presentation: 'modal'` for AddReading, forms, pickers 
-    (iOS sheet from bottom)
-  * `gestureEnabled: true` (swipe back)
-  * `fullScreenGestureEnabled: true` (iOS 17+ swipe anywhere)
-
-## Modal presentation
-- Use `presentation: 'formSheet'` or `'modal'` for sheets
-- Add grabber indicator feel (rounded top corners ~10pt, drag-to-dismiss)
-- Support swipe down to dismiss
+## iOS-Native Components
+- **Lists**: Inset grouped style (like Settings.app), hairline separators, chevrons.
+- **Buttons**: Filled (systemBlue), scale 0.97 on press (Reanimated), haptics light, NO ripple.
+- **Inputs**: systemGray6 background, corner radius 10, height 44, clear button (x).
+- **Typography**: San Francisco (system font), use exact iOS scale (largeTitle 34, body 17, etc.).
+- **Colors**: Use Apple's semantic colors (systemBackground, label, secondaryLabel, separator, systemBlue, etc.).
+- **Haptics**: Light (taps), Medium (toggles), Success (save), Warning (validation), Error (DB fail).
 
 ===============================================================
-# iOS-NATIVE COMPONENTS
+# OVERVIEW SCREEN (Widget-style)
 ===============================================================
-
-Build custom components that MIRROR iOS native controls:
-
-## Buttons
-- Primary: filled, iOS blue (#007AFF), corner radius 12-14, 
-  height 50, fontWeight 600, fontSize 17
-- Secondary: filled with systemGray5 background, same metrics
-- Text/Ghost: iOS blue text, no background, height 44
-- Destructive: iOS red (#FF3B30)
-- Press feedback: opacity 0.6 OR subtle scale 0.98 (no ripple on iOS)
-- Use `Pressable` (NOT TouchableOpacity) with `android_ripple` disabled 
-  on iOS
-
-## Lists (CRITICAL for iOS feel)
-- Use inset grouped list style (like iOS Settings.app)
-  * Container: horizontal padding 16, corner radius 10, background 
-    systemBackground
-  * Rows: min height 44pt, separator hairline inset from left 16
-  * Grouped separators (last row no separator)
-  * Section headers: UPPERCASE, ~13pt, systemGray color, marginLeft 16, 
-    marginTop 24, marginBottom 8
-- For swipe actions: use `react-native-gesture-handler` Swipeable with 
-  iOS-style rounded buttons, colors matching iOS (red delete, gray more, etc.)
-- Chevron disclosure indicator (›) for navigable rows: systemGray3 color
-
-## Inputs
-- TextField: 
-  * iOS style: height 44, padding 12, background systemGray6, 
-    corner radius 10, fontSize 17, no border (iOS 15+ style)
-  * OR grouped list style: no background, separators only
-  * Clear button (x) on right when focused with text
-  * Focus state: subtle border or none (iOS doesn't use focus rings)
-- Numeric inputs: keyboardType 'decimal-pad' or 'number-pad'
-- Keyboard: `keyboardAppearance` matches theme (light/dark)
-
-## Pickers & Selects
-- Use iOS-native feel: ActionSheet or inline wheels
-- For utility type selection: horizontal scrollable chips styled as 
-  iOS segmented control (background systemGray5, active segment 
-  white/systemBackground, corner radius 8-9)
-- For date: `@react-native-community/datetimepicker` with display 'inline' 
-  on iOS
-
-## Alerts & Toasts
-- Use `Alert.alert` (renders as native iOS alert) — preferred
-- For success feedback: custom iOS-style toast (blurred, rounded, 
-  bottom or top, auto-dismiss 2s)
-- For destructive actions: `Alert.alert` with `style: 'destructive'` and 
-  'cancel' button
-
-## Sheets (iOS 15+ style)
-- Use `presentation: 'formSheet'` in native-stack
-- Corner radius 10 on top corners
-- Detents: 'medium' and 'large' where useful
-- Grabber visible
+- Must feel like iOS Home Screen Widgets.
+- Grid layout, 2 columns, masonry-style.
+- Widget sizes: small (1x1), medium (2x1), large (2x2).
+- Cards: subtle gradient background, corner radius 20-24, soft shadows.
+- Animations: staggered fade + scale-in on mount, number count-up.
+- Widgets: Total Cost (2x1), Per-Utility Cards (1x1 or 2x1 with sparklines), Weather+Gas (2x2), one Reminder card per enabled utility, Trend (2x1).
+- Trend Badge: colored percent only — red (up, bad), green (down, good), gray dash (<5% change). No arrow icon on cards.
 
 ===============================================================
-# iOS-NATIVE TYPOGRAPHY
+# WEATHER & GAS ESTIMATION (Open-Meteo API)
 ===============================================================
-
-Use iOS system font (San Francisco) automatically — RN does this on iOS 
-by default. DO NOT set custom fonts unless the user asks.
-
-- Large Title: 34, weight 700, lineHeight 41
-- Title 1: 28, weight 700
-- Title 2: 22, weight 700
-- Title 3: 20, weight 600
-- Headline: 17, weight 600
-- Body: 17, weight 400, lineHeight 22
-- Callout: 16, weight 400
-- Subhead: 15, weight 400
-- Footnote: 13, weight 400
-- Caption 1: 12, weight 400
-- Caption 2: 11, weight 400
-
-Use Dynamic Type where possible: set `allowFontScaling: true` 
-(default) so text respects iOS accessibility settings.
+- API: Open-Meteo (Free, no API key).
+  * Geocoding API (for manual city search).
+  * Forecast API (16 days).
+  * Archive API (historical).
+- Location: `expo-location` for GPS, with manual city search fallback.
+- DB: `locations` table has `latitude`, `longitude`, `city`.
+- HDD Logic: HDD = max(0, 18 - avg_daily_temp). Monthly HDD = sum.
+- Calibration: coefficient = total_gas / total_HDD (requires >= 3 months data).
+- Estimation: next_month_gas = coefficient * forecasted_HDD.
+- Fallback: if < 3 months, use generic coefficient with "Low Confidence" badge.
+- Outside heating season (summer): estimation = base consumption.
+- UI: WeatherCard (2x2) shows temp, forecast, estimated gas (m³ + MDL). The MDL amount is estimated m³ times the latest gas reading's price_at_reading; without a positive price it shows a dash. Confidence badge. Tap still opens the gas utility.
+- Cache weather data in AsyncStorage for 24h.
 
 ===============================================================
-# iOS-NATIVE COLORS
+# REMINDER "PHOTO METER" (Poză contor)
 ===============================================================
-
-Use Apple's semantic colors (adapt automatically to light/dark):
-
-Light mode:
-- systemBackground: #FFFFFF
-- secondarySystemBackground: #F2F2F7
-- tertiarySystemBackground: #FFFFFF (with slight tint)
-- label: #000000
-- secondaryLabel: rgba(60,60,67,0.6)
-- tertiaryLabel: rgba(60,60,67,0.3)
-- separator: rgba(60,60,67,0.29)
-- systemBlue: #007AFF
-- systemGreen: #34C759
-- systemRed: #FF3B30
-- systemOrange: #FF9500
-- systemYellow: #FFCC00
-- systemGray: #8E8E93
-- systemGray2: #AEAEB2
-- systemGray5: #E5E5EA
-- systemGray6: #F2F2F7
-
-Dark mode:
-- systemBackground: #000000
-- secondarySystemBackground: #1C1C1E
-- tertiarySystemBackground: #2C2C2E
-- label: #FFFFFF
-- secondaryLabel: rgba(235,235,245,0.6)
-- separator: rgba(84,84,88,0.65)
-- systemBlue: #0A84FF
-- systemGreen: #30D158
-- systemRed: #FF453A
-- systemGray5: #2C2C2E
-- systemGray6: #1C1C1E
-
-## Utility accent colors (keep but soften to iOS palette)
-- water_cold: #0A84FF (iOS blue)
-- water_hot: #FF453A (iOS red)
-- gas: #FF9F0A (iOS orange)
-- electricity: #FFD60A (iOS yellow)
-
-===============================================================
-# iOS-NATIVE INTERACTIONS
-===============================================================
-
-## Gestures
-- Swipe back on stack screens (enabled)
-- Swipe down to dismiss modals
-- Swipe to delete in lists (red button, rounded right corners)
-- Pull to refresh: `RefreshControl` with `tintColor` matching theme
-- Long press: haptic feedback + context menu feel
-
-## Haptics (expo-haptics)
-Use the RIGHT haptic for the RIGHT moment:
-- Light impact: button taps, tab switches, chip selection
-- Medium impact: toggles, adding to list
-- Heavy impact: destructive actions confirmed
-- Success notification: reading saved, backup exported
-- Warning notification: validation warning (index < previous)
-- Error notification: DB error, import failed
-- Selection: picker changes, segment changes
-
-## Animations
-- Use `react-native-reanimated` for smooth 60fps animations
-- Screen transitions: iOS default (slide from right)
-- Modal: slide from bottom with spring
-- List items: subtle fade + slide up on mount (staggered, 30ms delay)
-- Number changes: animated count-up (Reanimated)
-- Button press: scale 0.97 with spring
-- FAB: scale-in on mount, spring on press
-- Use iOS easing curves:
-  * ease-in-out: cubic-bezier(0.42, 0, 0.58, 1)
-  * spring for interactive: damping 18, stiffness 200
-
-===============================================================
-# iOS-NATIVE LAYOUT
-===============================================================
-
-## Spacing (iOS grid)
-- Base unit: 4
-- Standard margins: 16 (screen), 20 (large), 12 (compact)
-- Section spacing: 24-32
-- Row height: 44 minimum (Apple's touch target)
-- Corner radius: 
-  * Small (chips, buttons small): 8
-  * Medium (cards, buttons): 12-14
-  * Large (sheets, modals): 16-20
-
-## Safe areas
-- ALWAYS use `useSafeAreaInsets()` or SafeAreaView
-- Respect notch, Dynamic Island, home indicator
-- Tab bar and floating elements must respect bottom inset
-
-## Content scrolls UNDER translucent bars
-- Content should extend behind the blurred tab bar and nav header
-- Add bottom padding equal to tab bar height + safe area inset
-- Use `contentInsetAdjustmentBehavior: 'automatic'` on ScrollView
-
-===============================================================
-# iOS-NATIVE SCREEN PATTERNS
-===============================================================
-
-## Dashboard
-- Large title "MyMorhen" or location name (uses native large title)
-- Summary card at top (rounded 16, subtle shadow like iOS cards)
-- List of utility cards using inset grouped style
-- FAB bottom-right with blur background, iOS blue, rounded 28, 
-  shadow (iOS style soft shadow: shadowOpacity 0.15, radius 12, y 4)
-
-## Settings screen (CRITICAL — must feel like iOS Settings.app)
-- Inset grouped lists
-- Section headers UPPERCASE, systemGray
-- Rows with label left, value/chevron/toggle right
-- Switch: native iOS Switch component
-- Grouped sections with 24pt gap
-
-## Add/Edit forms
-- Present as modal (sheet from bottom)
-- Form fields in inset grouped list OR iOS-style text fields
-- Save button top-right, Cancel top-left
-- Keyboard avoidance
-
-## Empty states
-- iOS-style: SF-Symbols-like icon (Ionicons works), 
-  secondaryLabel color, centered
-- Headline + caption text
-- Optional action button (iOS blue text or filled)
-
-===============================================================
-# DARK MODE
-===============================================================
-
-- Support from day one
-- Use `useColorScheme()` from react-native
-- All semantic colors adapt automatically (see palette above)
-- Blur tint must switch: 'systemChromeMaterial' ↔ 'systemChromeMaterialDark'
-- Status bar style adapts: 'dark-content' ↔ 'light-content'
-- Test both modes for every screen
-
-===============================================================
-# ACCESSIBILITY (iOS standard)
-===============================================================
-
-- Minimum touch target: 44x44pt
-- Support Dynamic Type (allowFontScaling: true, default)
-- Provide accessibilityLabel on icon-only buttons
-- Provide accessibilityRole on interactive elements
-- Respect Reduce Motion setting (use `AccessibilityInfo.isReduceMotionEnabled`)
-- VoiceOver should make sense on every screen
-
-===============================================================
-# LIBRARIES TO USE
-===============================================================
-
-Install these for iOS-native feel:
-- expo-blur (blur effects)
-- expo-haptics (haptic feedback)
-- expo-linear-gradient (subtle gradients if needed)
-- react-native-reanimated (animations)
-- react-native-gesture-handler (swipe, gestures)
-- @react-navigation/native-stack (native stack)
-- @react-navigation/bottom-tabs (tabs)
-- @expo/vector-icons (Ionicons — closest to SF Symbols)
-- @react-native-community/datetimepicker (native date picker)
+- Reminders are PER UTILITY, stored in SQLite table `reminders`
+  (utility_id PK, enabled, day_of_month 1-28, hour 0-23, notification_id) — added in DB version 3 (current: 4).
+- Shared helper `saveUtilityReminder(utilityId, utilityName, schedule, prevNotificationId)` in src/hooks/useUtilityReminder.ts
+  is used by both UtilityDetail and AddUtility; notification body uses `utility.name`.
+- Notification identifier: `mymorhen-reminder-{utilityId}` (persisted in notification_id for cancellation).
+- Notification title: "Poză contorul 📸"
+- Body: "E timpul să înregistrezi indexul la {utilitate}. Fă o poză contorului."
+- data: `{ screen: 'UtilityDetail', utilityId }` — tapping opens UtilityDetailScreen for that utility
+  (src/hooks/useNotificationNavigation.ts + navigationRef; handles cold start too).
+- Overview shows one Reminder card per enabled utility (soonest first) via `useUpcomingReminders` in src/hooks/useNextReminder.ts. Tap opens UtilityDetail.
+- There is NO global reminder in Settings.
 
 ===============================================================
 # WHAT NOT TO DO
 ===============================================================
-
-- NO Material Design components on iOS
-- NO ripple effects on iOS (Android only)
-- NO heavy shadows (iOS uses subtle shadows)
-- NO custom fonts (use San Francisco)
-- NO bright saturated colors (use iOS system palette)
-- NO square corners (iOS loves rounded corners)
-- NO thin fonts (iOS uses 400-700 weights)
-- NO Material-style FABs with large labels
-- NO bottom sheets without grabber
-- NO screens without safe area handling
-- NO navigation without native stack animations
-- NO toasts at top without blur (iOS notifications use blur)
-- NO emoji in UI (use Ionicons instead)
-
-===============================================================
-# FILE STRUCTURE
-===============================================================
-
-src/
-  db/               (schema, migrations, repositories)
-  store/            (Zustand stores)
-  types/            (TypeScript types)
-  utils/            (calculations, formatters, dates, backup, notifications)
-  screens/          (screen components)
-  components/
-    ui/             (Button, Card, Input, Screen, EmptyState, etc.)
-    ios/            (iOS-specific: BlurTabBar, InsetGroupedList, etc.)
-  navigation/       (RootNavigator, MainTabs, types)
-  theme/            (colors, spacing, typography, useTheme)
-
-===============================================================
-# FINAL REMINDER
-===============================================================
-
-Every screen and component MUST feel like it was designed by Apple for iOS. 
-When you're unsure, ask the user: "How would Apple design this?" or check 
-Apple's Human Interface Guidelines. 
-
-If a component looks like it could be from an Android app or a cross-platform 
-app, it's WRONG. Redesign it iOS-native.
-
-Ask before installing new dependencies.
-One step at a time, wait for confirmation before next step.
+- NO Material Design on iOS. NO ripple. NO custom fonts.
+- NO square corners. NO heavy shadows. NO emoji in UI (use Ionicons).
