@@ -3,9 +3,9 @@ import { useRoute } from '@react-navigation/native';
 import { format } from 'date-fns';
 import * as Haptics from 'expo-haptics';
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, TextInput, View } from 'react-native';
 
-import { InsetGroupedList, ListRow, SectionHeader, SheetHeader, Text } from '@/components/ui';
+import { InsetGroupedList, ListRow, SectionHeader, SheetHeader, SheetScrollView, Text } from '@/components/ui';
 import { UtilityReminderSection } from '@/components/utility';
 import { PriceSuggestionCard } from '@/components/utility/PriceSuggestionCard';
 import { listPriceHistory } from '@/db';
@@ -117,123 +117,121 @@ export function UtilitySettingsScreen() {
   const unit = unitChoice === OTHER_UNIT ? customUnit : unitChoice;
 
   return (
-    <View style={[styles.fill, { backgroundColor: colors.bg }]}>
-      <SheetHeader
-        title={utility.name}
-        actionLabel="Gata"
-        onAction={() => {
-          void savePrice();
-          void saveIdentity(name, unit);
-          navigation.goBack();
-        }}
-      />
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl * 2 }} keyboardShouldPersistTaps="handled">
-          <SectionHeader title="Preț pe unitate" />
-          <InsetGroupedList>
-            <View style={[styles.inputRow, { paddingHorizontal: spacing.lg, minHeight: spacing.rowHeight }]}>
-              <Text variant="body">Preț curent</Text>
-              <TextInput
-                value={priceInput}
-                onChangeText={setPriceInput}
-                onEndEditing={() => void savePrice()}
-                onSubmitEditing={() => void savePrice()}
-                keyboardType="decimal-pad"
-                returnKeyType="done"
-                placeholder="0,00"
-                placeholderTextColor={colors.textTertiary}
-                style={[styles.input, { color: colors.textPrimary }]}
-              />
-              <Text variant="body" color="secondary">
-                {currency}/{utility.unit}
-              </Text>
-            </View>
-          </InsetGroupedList>
-          <Text variant="footnote" color="secondary" style={{ marginHorizontal: spacing.lg, marginBottom: spacing.sm }}>
-            Se aplică automat citirilor de azi înainte. Citirile vechi își păstrează prețul.
-          </Text>
-          <PriceSuggestionCard
-            utility={utility}
-            onApply={(price, from) => void applyTariff(price, from)}
-            onSetCity={() =>
-              activeLocation
-                ? navigation.navigate('LocationPicker', { locationId: activeLocation.id })
-                : navigation.navigate('LocationPicker')
-            }
+    <SheetScrollView
+      header={
+        <SheetHeader
+          title={utility.name}
+          actionLabel="Gata"
+          onAction={() => {
+            void savePrice();
+            void saveIdentity(name, unit);
+            navigation.goBack();
+          }}
+        />
+      }
+    >
+      <SectionHeader title="Preț pe unitate" />
+      <InsetGroupedList>
+        <View style={[styles.inputRow, { paddingHorizontal: spacing.lg, minHeight: spacing.rowHeight }]}>
+          <Text variant="body">Preț curent</Text>
+          <TextInput
+            value={priceInput}
+            onChangeText={setPriceInput}
+            onEndEditing={() => void savePrice()}
+            onSubmitEditing={() => void savePrice()}
+            keyboardType="decimal-pad"
+            returnKeyType="done"
+            placeholder="0,00"
+            placeholderTextColor={colors.textTertiary}
+            style={[styles.input, { color: colors.textPrimary }]}
           />
-          {history.length > 1 ? (
-            <InsetGroupedList>
-              {history.slice(0, 6).map((h) => (
-                <ListRow key={h.id} label={`din ${formatDate(h.effective_from)}`} value={formatCurrency(h.price, currency)} />
-              ))}
-            </InsetGroupedList>
-          ) : null}
+          <Text variant="body" color="secondary">
+            {currency}/{utility.unit}
+          </Text>
+        </View>
+      </InsetGroupedList>
+      <Text variant="footnote" color="secondary" style={{ marginHorizontal: spacing.lg, marginBottom: spacing.sm }}>
+        Se aplică automat citirilor de azi înainte. Citirile vechi își păstrează prețul.
+      </Text>
+      <PriceSuggestionCard
+        utility={utility}
+        onApply={(price, from) => void applyTariff(price, from)}
+        onSetCity={() =>
+          activeLocation
+            ? navigation.navigate('LocationPicker', { locationId: activeLocation.id })
+            : navigation.navigate('LocationPicker')
+        }
+      />
+      {history.length > 1 ? (
+        <InsetGroupedList>
+          {history.slice(0, 6).map((h) => (
+            <ListRow key={h.id} label={`din ${formatDate(h.effective_from)}`} value={formatCurrency(h.price, currency)} />
+          ))}
+        </InsetGroupedList>
+      ) : null}
 
-          <SectionHeader title="Reminder" />
-          <UtilityReminderSection state={reminderState} />
+      <SectionHeader title="Reminder" />
+      <UtilityReminderSection state={reminderState} />
 
-          <SectionHeader title="Nume și unitate" />
-          <InsetGroupedList>
-            <View style={[styles.inputRow, { paddingHorizontal: spacing.lg, minHeight: spacing.rowHeight }]}>
-              <Text variant="body">Nume</Text>
-              <TextInput
-                value={name}
-                onChangeText={setName}
-                onEndEditing={() => void saveIdentity(name, unit)}
-                autoCapitalize="sentences"
-                returnKeyType="done"
-                placeholder="Nume"
-                placeholderTextColor={colors.textTertiary}
-                style={[styles.input, { color: colors.textPrimary }]}
-              />
-            </View>
-          </InsetGroupedList>
-          <View style={[styles.chips, { paddingHorizontal: spacing.lg, marginBottom: spacing.md }]}>
-            {[...UNIT_PRESETS, OTHER_UNIT].map((u) => {
-              const selected = unitChoice === u;
-              return (
-                <Pressable
-                  key={u}
-                  onPress={() => {
-                    void Haptics.selectionAsync();
-                    setUnitChoice(u);
-                    if (u !== OTHER_UNIT) {
-                      void saveIdentity(name, u);
-                    }
-                  }}
-                  style={[styles.chip, { backgroundColor: selected ? colors.brand : colors.surfaceMuted }]}
-                >
-                  <Text variant="label" style={{ color: selected ? colors.onBrand : colors.textPrimary }}>
-                    {u === OTHER_UNIT ? 'Altele' : u}
-                  </Text>
-                </Pressable>
-              );
-            })}
+      <SectionHeader title="Nume și unitate" />
+      <InsetGroupedList>
+        <View style={[styles.inputRow, { paddingHorizontal: spacing.lg, minHeight: spacing.rowHeight }]}>
+          <Text variant="body">Nume</Text>
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            onEndEditing={() => void saveIdentity(name, unit)}
+            autoCapitalize="sentences"
+            returnKeyType="done"
+            placeholder="Nume"
+            placeholderTextColor={colors.textTertiary}
+            style={[styles.input, { color: colors.textPrimary }]}
+          />
+        </View>
+      </InsetGroupedList>
+      <View style={[styles.chips, { paddingHorizontal: spacing.lg, marginBottom: spacing.md }]}>
+        {[...UNIT_PRESETS, OTHER_UNIT].map((u) => {
+          const selected = unitChoice === u;
+          return (
+            <Pressable
+              key={u}
+              onPress={() => {
+                void Haptics.selectionAsync();
+                setUnitChoice(u);
+                if (u !== OTHER_UNIT) {
+                  void saveIdentity(name, u);
+                }
+              }}
+              style={[styles.chip, { backgroundColor: selected ? colors.brand : colors.surfaceMuted }]}
+            >
+              <Text variant="label" style={{ color: selected ? colors.onBrand : colors.textPrimary }}>
+                {u === OTHER_UNIT ? 'Altele' : u}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+      {unitChoice === OTHER_UNIT ? (
+        <InsetGroupedList>
+          <View style={[styles.inputRow, { paddingHorizontal: spacing.lg, minHeight: spacing.rowHeight }]}>
+            <Text variant="body">Unitate</Text>
+            <TextInput
+              value={customUnit}
+              onChangeText={setCustomUnit}
+              onEndEditing={() => void saveIdentity(name, customUnit)}
+              autoCapitalize="none"
+              placeholder="ex. MWh"
+              placeholderTextColor={colors.textTertiary}
+              style={[styles.input, { color: colors.textPrimary }]}
+            />
           </View>
-          {unitChoice === OTHER_UNIT ? (
-            <InsetGroupedList>
-              <View style={[styles.inputRow, { paddingHorizontal: spacing.lg, minHeight: spacing.rowHeight }]}>
-                <Text variant="body">Unitate</Text>
-                <TextInput
-                  value={customUnit}
-                  onChangeText={setCustomUnit}
-                  onEndEditing={() => void saveIdentity(name, customUnit)}
-                  autoCapitalize="none"
-                  placeholder="ex. MWh"
-                  placeholderTextColor={colors.textTertiary}
-                  style={[styles.input, { color: colors.textPrimary }]}
-                />
-              </View>
-            </InsetGroupedList>
-          ) : null}
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </View>
+        </InsetGroupedList>
+      ) : null}
+    </SheetScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   input: { flex: 1, textAlign: 'right', fontSize: 16, paddingVertical: 10, fontVariant: ['tabular-nums'] },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },

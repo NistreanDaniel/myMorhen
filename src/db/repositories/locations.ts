@@ -85,9 +85,3 @@ export async function updateLocation(id: string, input: UpdateLocationInput): Pr
 
   return { ...existing, name, city, latitude, longitude };
 }
-
-export async function deleteLocation(id: string): Promise<boolean> {
-  const db = await getDB();
-  const result = await db.runAsync('DELETE FROM locations WHERE id = ?', id);
-  return result.changes > 0;
-}

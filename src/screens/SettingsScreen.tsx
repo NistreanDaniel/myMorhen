@@ -4,6 +4,7 @@ import { File } from 'expo-file-system';
 import Constants from 'expo-constants';
 import { Alert, View } from 'react-native';
 
+import { UpdateCheckRow } from '@/components/settings/UpdateCheckRow';
 import { InsetGroupedList, ListRow, Screen, SectionHeader } from '@/components/ui';
 import { resetDatabase } from '@/db/reset';
 import { useRootNavigation } from '@/navigation/hooks';
@@ -22,8 +23,7 @@ const THEME_LABELS: Record<ThemePreference, string> = {
 export function SettingsScreen() {
   const { spacing } = useTheme();
   const navigation = useRootNavigation();
-  const locations = useAppStore((s) => s.locations);
-  const activeLocationId = useAppStore((s) => s.activeLocationId);
+  const location = useAppStore((s) => s.locations[0]);
   const utilities = useAppStore((s) => s.utilities);
   const hydrate = useAppStore((s) => s.hydrate);
 
@@ -74,7 +74,7 @@ export function SettingsScreen() {
   const onReset = () => {
     Alert.alert(
       'Resetează datele',
-      'Toate locațiile, citirile și prețurile vor fi șterse. Acțiunea nu poate fi anulată.',
+      'Locația, citirile și prețurile vor fi șterse. Acțiunea nu poate fi anulată.',
       [
         { text: 'Anulează', style: 'cancel' },
         {
@@ -94,17 +94,22 @@ export function SettingsScreen() {
 
   return (
     <Screen scroll inTab>
-      <SectionHeader title="Locații" />
+      <SectionHeader title="Locație" />
       <InsetGroupedList>
-        {locations.map((loc) => (
+        {location ? (
           <ListRow
-            key={loc.id}
-            label={loc.name}
-            value={loc.id === activeLocationId ? 'Activă' : loc.city ?? undefined}
-            onPress={() => navigation.navigate('LocationSettings', { locationId: loc.id })}
+            label={location.name}
+            value={location.city ?? 'Oraș nesetat'}
+            onPress={() => navigation.navigate('LocationSettings', { locationId: location.id })}
           />
-        ))}
-        <ListRow label="Adaugă locație" onPress={() => navigation.navigate('LocationPicker', undefined)} />
+        ) : (
+          <ListRow label="Adaugă locația" onPress={() => navigation.navigate('LocationPicker', undefined)} />
+        )}
+      </InsetGroupedList>
+
+      <SectionHeader title="Notificări" />
+      <InsetGroupedList>
+        <ListRow label="Notificări" onPress={() => navigation.navigate('Notifications')} />
       </InsetGroupedList>
 
       <SectionHeader title="Utilități" />
@@ -133,6 +138,7 @@ export function SettingsScreen() {
       <InsetGroupedList>
         <ListRow label="MyMorhen" value={`v${Constants.expoConfig?.version ?? '1.0.0'}`} showChevron={false} />
         <ListRow label="Date locale SQLite" value="Fără cloud" showChevron={false} />
+        <UpdateCheckRow />
       </InsetGroupedList>
 
       <View style={{ height: spacing.xxl }} />

@@ -7,6 +7,7 @@ import { AddUtilityScreen } from '@/screens/AddUtilityScreen';
 import { LocationPickerScreen } from '@/screens/LocationPickerScreen';
 import { LocationSettingsScreen } from '@/screens/LocationSettingsScreen';
 import { ManageUtilitiesScreen } from '@/screens/ManageUtilitiesScreen';
+import { NotificationsScreen } from '@/screens/NotificationsScreen';
 import { EditReadingScreen } from '@/screens/EditReadingScreen';
 import { ReadingCaptureScreen } from '@/screens/ReadingCaptureScreen';
 import { UtilitySettingsScreen } from '@/screens/UtilitySettingsScreen';
@@ -82,6 +83,13 @@ export function RootNavigator() {
           component={ManageUtilitiesScreen}
           options={iosStackHeaderOptions(colors, {
             title: 'Utilități',
+          })}
+        />
+        <Stack.Screen
+          name="Notifications"
+          component={NotificationsScreen}
+          options={iosStackHeaderOptions(colors, {
+            title: 'Notificări',
           })}
         />
         <Stack.Screen

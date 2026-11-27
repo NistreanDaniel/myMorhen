@@ -6,7 +6,6 @@ import {
   createPriceHistory,
   createReading,
   createUtility,
-  deleteLocation,
   deleteReading,
   deleteUtility,
   getActivePrice,
@@ -38,10 +37,9 @@ type AppState = {
   isLoading: boolean;
   error: string | null;
   hydrate: () => Promise<void>;
-  setActiveLocation: (id: string) => Promise<void>;
+  /** The app has a single location: if one exists, this updates it instead of creating another. */
   addLocation: (input: CreateLocationInput) => Promise<Location>;
   editLocation: (id: string, input: UpdateLocationInput) => Promise<Location | null>;
-  removeLocation: (id: string) => Promise<boolean>;
   addUtility: (input: CreateUtilityInput) => Promise<Utility>;
   editUtility: (id: string, input: UpdateUtilityInput) => Promise<Utility | null>;
   removeUtility: (id: string) => Promise<boolean>;
@@ -109,11 +107,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ isLoading: true, error: null });
     try {
       const locations = await listLocations();
-      const prevActive = get().activeLocationId;
-      const activeLocationId =
-        prevActive && locations.some((l) => l.id === prevActive)
-          ? prevActive
-          : (locations[0]?.id ?? null);
+      // Single location: it is always the active one.
+      const activeLocationId = locations[0]?.id ?? null;
 
       let utilities: Utility[] = [];
       let readingsByUtility: Record<string, ReadingWithConsumption[]> = {};
@@ -139,21 +134,12 @@ export const useAppStore = create<AppState>((set, get) => ({
     }
   },
 
-  setActiveLocation: async (id: string) => {
-    set({ isLoading: true, error: null, activeLocationId: id });
-    try {
-      const utilities = await listUtilities(id);
-      const readingsByUtility = await loadReadingsForUtilities(utilities);
-      const pricesByUtility = await loadPrices(utilities, readingsByUtility);
-      set({ utilities, readingsByUtility, pricesByUtility, isLoading: false });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Failed to switch location';
-      set({ isLoading: false, error: message });
-    }
-  },
-
   addLocation: async (input) => {
-    const location = await createLocation(input);
+    const existing = get().locations[0];
+    const updated = existing
+      ? await updateLocation(existing.id, { city: input.city, latitude: input.latitude, longitude: input.longitude })
+      : null;
+    const location = updated ?? (await createLocation(input));
     await get().hydrate();
     return location;
   },
@@ -162,12 +148,6 @@ export const useAppStore = create<AppState>((set, get) => ({
     const location = await updateLocation(id, input);
     await get().hydrate();
     return location;
-  },
-
-  removeLocation: async (id) => {
-    const ok = await deleteLocation(id);
-    await get().hydrate();
-    return ok;
   },
 
   addUtility: async (input) => {

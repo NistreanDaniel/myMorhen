@@ -72,6 +72,12 @@
         "projectId": "096acbfa-0d1b-4181-8755-d779bde1562e"
       }
     },
-    "owner": "encronosoftware"
+    "owner": "encronosoftware",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/096acbfa-0d1b-4181-8755-d779bde1562e"
+    }
   }
 }

@@ -5,16 +5,13 @@ import * as Haptics from 'expo-haptics';
 import { useCallback, useState } from 'react';
 import {
   Alert,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   Switch,
   View,
 } from 'react-native';
 
-import { Input, InsetGroupedList, ListRow, SectionHeader, SheetHeader, Text } from '@/components/ui';
+import { Input, InsetGroupedList, ListRow, SectionHeader, SheetHeader, SheetScrollView, Text } from '@/components/ui';
 import { formatReminderTime, ReminderScheduleFields } from '@/components/utility/ReminderScheduleFields';
 import { hasUtilityOfKind } from '@/db';
 import {
@@ -146,112 +143,103 @@ export function AddUtilityScreen() {
   }, [activeLocationId, canSave, kind, name, unit, reminderEnabled, day, hour, minute, addUtility, navigation]);
 
   return (
-    <View style={[styles.fill, { backgroundColor: colors.bg }]}>
-      <SheetHeader
-        title="Adaugă utilitate"
-        onCancel={() => navigation.goBack()}
-        actionLabel="Adaugă"
-        onAction={() => void onSave()}
-        actionDisabled={!canSave || saving}
-      />
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView
-          contentContainerStyle={{ paddingBottom: spacing.xxl * 2 }}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
-          showsVerticalScrollIndicator={false}
-        >
-          <SectionHeader title="Categorie" />
-          <View style={[styles.chips, { paddingHorizontal: spacing.lg, marginBottom: spacing.md }]}>
-            {UTILITY_KINDS.map((k) => (
-              <Chip
-                key={k}
-                label={UTILITY_LABELS[k]}
-                icon={UTILITY_ICONS[k]}
-                tint={UTILITY_COLORS[k]}
-                selected={kind === k}
-                onPress={() => selectKind(k)}
-              />
-            ))}
-          </View>
+    <SheetScrollView
+      header={
+        <SheetHeader
+          title="Adaugă utilitate"
+          onCancel={() => navigation.goBack()}
+          actionLabel="Adaugă"
+          onAction={() => void onSave()}
+          actionDisabled={!canSave || saving}
+        />
+      }
+    >
+      <SectionHeader title="Categorie" />
+      <View style={[styles.chips, { paddingHorizontal: spacing.lg, marginBottom: spacing.md }]}>
+        {UTILITY_KINDS.map((k) => (
+          <Chip
+            key={k}
+            label={UTILITY_LABELS[k]}
+            icon={UTILITY_ICONS[k]}
+            tint={UTILITY_COLORS[k]}
+            selected={kind === k}
+            onPress={() => selectKind(k)}
+          />
+        ))}
+      </View>
 
-          <SectionHeader title="Nume" />
-          <View style={{ paddingHorizontal: spacing.lg, marginBottom: spacing.md }}>
-            <Input
-              value={name}
-              onChangeText={setName}
-              placeholder="ex. Apă rece, Încălzire, Contor garaj"
-              autoCapitalize="sentences"
-              returnKeyType="done"
+      <SectionHeader title="Nume" />
+      <View style={{ paddingHorizontal: spacing.lg, marginBottom: spacing.md }}>
+        <Input
+          value={name}
+          onChangeText={setName}
+          placeholder="ex. Apă rece, Încălzire, Contor garaj"
+          autoCapitalize="sentences"
+          returnKeyType="done"
+        />
+      </View>
+
+      <SectionHeader title="Unitate de măsură" />
+      <View style={[styles.chips, { paddingHorizontal: spacing.lg, marginBottom: spacing.sm }]}>
+        {UNIT_PRESETS.map((u) => (
+          <Chip key={u} label={u} selected={unitChoice === u} onPress={() => setUnitChoice(u)} />
+        ))}
+        <Chip label="Altele" selected={unitChoice === OTHER_UNIT} onPress={() => setUnitChoice(OTHER_UNIT)} />
+      </View>
+      {unitChoice === OTHER_UNIT ? (
+        <View style={{ paddingHorizontal: spacing.lg, marginBottom: spacing.md }}>
+          <Input
+            value={customUnit}
+            onChangeText={setCustomUnit}
+            placeholder="ex. MWh, litri"
+            autoCapitalize="none"
+            returnKeyType="done"
+          />
+        </View>
+      ) : (
+        <View style={{ height: spacing.sm }} />
+      )}
+
+      <SectionHeader title="Reminder lunar" />
+      <InsetGroupedList>
+        <ListRow
+          label="Reminder lunar"
+          showChevron={false}
+          accessory={
+            <Switch
+              value={reminderEnabled}
+              onValueChange={(v) => {
+                void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+                setReminderEnabled(v);
+              }}
+              trackColor={{ true: colors.success }}
             />
-          </View>
+          }
+        />
+        {reminderEnabled ? (
+          <ReminderScheduleFields
+            day={day}
+            hour={hour}
+            minute={minute}
+            onChange={(d, h, m) => {
+              setDay(d);
+              setHour(h);
+              setMinute(m);
+            }}
+          />
+        ) : null}
+      </InsetGroupedList>
 
-          <SectionHeader title="Unitate de măsură" />
-          <View style={[styles.chips, { paddingHorizontal: spacing.lg, marginBottom: spacing.sm }]}>
-            {UNIT_PRESETS.map((u) => (
-              <Chip key={u} label={u} selected={unitChoice === u} onPress={() => setUnitChoice(u)} />
-            ))}
-            <Chip label="Altele" selected={unitChoice === OTHER_UNIT} onPress={() => setUnitChoice(OTHER_UNIT)} />
-          </View>
-          {unitChoice === OTHER_UNIT ? (
-            <View style={{ paddingHorizontal: spacing.lg, marginBottom: spacing.md }}>
-              <Input
-                value={customUnit}
-                onChangeText={setCustomUnit}
-                placeholder="ex. MWh, litri"
-                autoCapitalize="none"
-                returnKeyType="done"
-              />
-            </View>
-          ) : (
-            <View style={{ height: spacing.sm }} />
-          )}
-
-          <SectionHeader title="Reminder lunar" />
-          <InsetGroupedList>
-            <ListRow
-              label="Reminder lunar"
-              showChevron={false}
-              accessory={
-                <Switch
-                  value={reminderEnabled}
-                  onValueChange={(v) => {
-                    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
-                    setReminderEnabled(v);
-                  }}
-                  trackColor={{ true: colors.success }}
-                />
-              }
-            />
-            {reminderEnabled ? (
-              <ReminderScheduleFields
-                day={day}
-                hour={hour}
-                minute={minute}
-                onChange={(d, h, m) => {
-                  setDay(d);
-                  setHour(h);
-                  setMinute(m);
-                }}
-              />
-            ) : null}
-          </InsetGroupedList>
-
-          <Text variant="footnote" color="secondaryLabel" style={{ marginHorizontal: spacing.lg, marginTop: -spacing.xs }}>
-            {reminderEnabled
-              ? `Vei primi „Înregistrează datele” pe data de ${day} a lunii, la ${formatReminderTime(hour, minute)}. Poți schimba oricând din setările utilității.`
-              : 'Poți activa reminder-ul mai târziu din pagina utilității.'}
-          </Text>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </View>
+      <Text variant="footnote" color="secondaryLabel" style={{ marginHorizontal: spacing.lg, marginTop: -spacing.xs }}>
+        {reminderEnabled
+          ? `Vei primi „Înregistrează datele” pe data de ${day} a lunii, la ${formatReminderTime(hour, minute)}. Poți schimba oricând din setările utilității.`
+          : 'Poți activa reminder-ul mai târziu din pagina utilității.'}
+      </Text>
+    </SheetScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: {
-    flex: 1,
-  },
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',

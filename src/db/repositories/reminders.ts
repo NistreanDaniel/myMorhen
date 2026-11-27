@@ -40,6 +40,17 @@ export async function getReminder(utilityId: string): Promise<Reminder | null> {
   });
 }
 
+/** All saved reminders, including the switched-off ones. */
+export async function listReminders(): Promise<Reminder[]> {
+  return withRemindersTable(async () => {
+    const db = await getDB();
+    const rows = await db.getAllAsync<ReminderRow>(
+      'SELECT utility_id, enabled, day_of_month, hour, minute, notification_id FROM reminders ORDER BY day_of_month, hour, minute',
+    );
+    return rows.map(toReminder);
+  });
+}
+
 export async function listEnabledReminders(): Promise<Reminder[]> {
   return withRemindersTable(async () => {
     const db = await getDB();

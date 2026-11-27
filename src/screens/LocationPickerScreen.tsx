@@ -6,7 +6,7 @@ import type { RouteProp } from '@react-navigation/native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 
-import { Button, Input, Screen, SheetHeader, Text } from '@/components/ui';
+import { Button, Input, SheetHeader, SheetScrollView, Text } from '@/components/ui';
 import type { RootStackParamList } from '@/navigation/types';
 import { useAppStore } from '@/store/useAppStore';
 import { useWeatherStore } from '@/store/useWeatherStore';
@@ -22,11 +22,11 @@ export function LocationPickerScreen() {
   const locations = useAppStore((s) => s.locations);
   const addLocation = useAppStore((s) => s.addLocation);
   const editLocation = useAppStore((s) => s.editLocation);
-  const setActiveLocation = useAppStore((s) => s.setActiveLocation);
   const searchCity = useWeatherStore((s) => s.searchCity);
   const loadWeather = useWeatherStore((s) => s.loadWeather);
 
-  const existing = locations.find((l) => l.id === route.params?.locationId);
+  // Single location: whenever one exists, the picker edits it (never adds a second).
+  const existing = locations.find((l) => l.id === route.params?.locationId) ?? locations[0];
 
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<GeoResult[]>([]);
@@ -61,15 +61,8 @@ export function LocationPickerScreen() {
     try {
       if (existing) {
         await editLocation(existing.id, { city, latitude, longitude });
-        await setActiveLocation(existing.id);
       } else {
-        const loc = await addLocation({
-          name: city,
-          city,
-          latitude,
-          longitude,
-        });
-        await setActiveLocation(loc.id);
+        await addLocation({ name: city, city, latitude, longitude });
       }
       await loadWeather(latitude, longitude, true);
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
@@ -103,8 +96,9 @@ export function LocationPickerScreen() {
   };
 
   return (
-    <Screen scroll edges={['left', 'right']}>
-      <SheetHeader title={existing ? existing.name : 'Locație'} onCancel={() => navigation.goBack()} />
+    <SheetScrollView
+      header={<SheetHeader title={existing ? existing.name : 'Locație'} onCancel={() => navigation.goBack()} />}
+    >
       <View style={{ padding: spacing.lg }}>
         <Button
           label={loadingGps ? 'Se obține locația…' : 'Folosește locația mea'}
@@ -147,7 +141,7 @@ export function LocationPickerScreen() {
           }
         />
       </View>
-    </Screen>
+    </SheetScrollView>
   );
 }
 

@@ -10,21 +10,24 @@
       "ios": {
         "image": "latest"
       },
-      "node": "22.14.0"
+      "node": "22.14.0",
+      "channel": "development"
     },
     "preview": {
       "distribution": "internal",
       "ios": {
         "image": "latest"
       },
-      "node": "22.14.0"
+      "node": "22.14.0",
+      "channel": "preview"
     },
     "production": {
       "autoIncrement": true,
       "ios": {
         "image": "latest"
       },
-      "node": "22.14.0"
+      "node": "22.14.0",
+      "channel": "production"
     }
   },
   "submit": {

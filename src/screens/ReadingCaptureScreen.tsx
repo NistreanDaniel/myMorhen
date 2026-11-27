@@ -6,10 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   Alert,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
-  ScrollView,
   StyleSheet,
   TextInput,
   View,
@@ -19,7 +16,7 @@ import Animated, { FadeIn } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { CaptureSuccess, MeterNumberInput, PhotoPreview } from '@/components/capture';
-import { Button, DateField, PhotoViewer, SheetHeader, Text } from '@/components/ui';
+import { Button, DateField, PhotoViewer, SheetHeader, SheetScrollView, Text } from '@/components/ui';
 import { parseReadingValue } from '@/forms/addReadingSchema';
 import { useGasEstimation } from '@/hooks/useGasEstimation';
 import { useMeterPhotoPicker } from '@/hooks/useMeterPhotoPicker';
@@ -234,145 +231,142 @@ export function ReadingCaptureScreen() {
   const readingDateObj = parse(readingDate, DATE_FORMAT, new Date());
 
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: colors.bg }]} edges={['bottom', 'left', 'right']}>
-      <SheetHeader
-        title={progress ? `${utility.name} · ${progress.index}/${progress.total}` : utility.name}
-        onCancel={() => navigation.goBack()}
-        cancelLabel="Închide"
-      />
+    <>
+      <SheetScrollView
+        header={
+          <SheetHeader
+            title={progress ? `${utility.name} · ${progress.index}/${progress.total}` : utility.name}
+            onCancel={() => navigation.goBack()}
+            cancelLabel="Închide"
+          />
+        }
+        contentStyle={{ padding: spacing.lg, gap: spacing.lg }}
+      >
+        <PhotoPreview
+          uri={photoUri}
+          scanning={scanning}
+          onTakePhoto={() => void takePhoto()}
+          onOpen={() => setViewerOpen(true)}
+          onPickFromLibrary={() => void pickFromLibrary()}
+        />
 
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView
-          contentContainerStyle={{ padding: spacing.lg, gap: spacing.lg, flexGrow: 1 }}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-        >
-          <PhotoPreview
-            uri={photoUri}
-            scanning={scanning}
-            onTakePhoto={() => void takePhoto()}
-            onOpen={() => setViewerOpen(true)}
-            onPickFromLibrary={() => void pickFromLibrary()}
+        <View style={{ gap: spacing.sm, alignItems: 'center' }}>
+          <MeterNumberInput
+            ref={inputRef}
+            value={value}
+            unit={unit}
+            placeholder={lastReading ? toInput(lastReading.value) : '0'}
+            invalid={preview != null && preview.consumption < 0}
+            onChangeText={(t) => {
+              userEdited.current = true;
+              setOcrFilled(false);
+              setValue(t);
+            }}
           />
 
-          <View style={{ gap: spacing.sm, alignItems: 'center' }}>
-            <MeterNumberInput
-              ref={inputRef}
-              value={value}
-              unit={unit}
-              placeholder={lastReading ? toInput(lastReading.value) : '0'}
-              invalid={preview != null && preview.consumption < 0}
-              onChangeText={(t) => {
-                userEdited.current = true;
-                setOcrFilled(false);
-                setValue(t);
-              }}
-            />
-
-            {ocrFilled ? (
-              <View style={[styles.ocrHint, { backgroundColor: colors.brandSoft }]}>
-                <Ionicons name="sparkles" size={12} color={colors.brand} />
-                <Text variant="caption1" color="brand">
-                  Detectat automat — verifică cifrele
-                </Text>
-              </View>
-            ) : null}
-
-            {candidates.length > 1 ? (
-              <View style={styles.chips}>
-                {candidates.slice(0, 4).map((c) => {
-                  const selected = toInput(c.value) === value;
-                  return (
-                    <Pressable
-                      key={c.value}
-                      onPress={() => {
-                        userEdited.current = true;
-                        setValue(toInput(c.value));
-                        void Haptics.selectionAsync();
-                      }}
-                      style={[
-                        styles.chip,
-                        {
-                          backgroundColor: selected ? colors.brand : colors.surface,
-                          borderColor: selected ? colors.brand : colors.border,
-                        },
-                      ]}
-                    >
-                      <Text variant="label" tabular style={{ color: selected ? colors.onBrand : colors.textPrimary }}>
-                        {toInput(c.value)}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ) : null}
-
-            <Text variant="subhead" color="secondary" tabular style={styles.centerText}>
-              {lastReading
-                ? `Anterior ${formatNumber(lastReading.value, 2)} · ${formatDate(lastReading.reading_date, 'd MMM')}`
-                : 'Prima citire — consumul se calculează de la următoarea'}
-            </Text>
-            {preview ? (
-              <Text
-                variant="headline"
-                tabular
-                style={{ color: preview.consumption < 0 ? colors.danger : colors.textPrimary }}
-              >
-                {preview.consumption >= 0 ? '+' : ''}
-                {formatNumber(preview.consumption, 2)} {unit}
-                {preview.cost != null ? `  ≈ ${formatCurrency(preview.cost, currency)}` : ''}
+          {ocrFilled ? (
+            <View style={[styles.ocrHint, { backgroundColor: colors.brandSoft }]}>
+              <Ionicons name="sparkles" size={12} color={colors.brand} />
+              <Text variant="caption1" color="brand">
+                Detectat automat — verifică cifrele
               </Text>
-            ) : null}
-          </View>
-
-          <View style={[styles.dateCard, { backgroundColor: colors.surface, borderRadius: spacing.radius.lg }]}>
-            <DateField
-              label="Data citirii"
-              value={readingDateObj}
-              maximumDate={new Date()}
-              onChange={(d) => setReadingDate(format(d, DATE_FORMAT))}
-            />
-          </View>
-          <View style={[styles.meta, { gap: spacing.lg }]}>
-            {!showNote ? (
-              <Pressable onPress={() => setShowNote(true)} hitSlop={8} style={styles.metaItem}>
-                <Ionicons name="create-outline" size={16} color={colors.brand} />
-                <Text variant="label" color="brand">
-                  Notă
-                </Text>
-              </Pressable>
-            ) : null}
-          </View>
-          {showNote ? (
-            <TextInput
-              value={note}
-              onChangeText={setNote}
-              placeholder="Notă (opțional)"
-              placeholderTextColor={colors.textTertiary}
-              autoFocus
-              style={[
-                styles.note,
-                {
-                  color: colors.textPrimary,
-                  backgroundColor: colors.surface,
-                  borderColor: colors.border,
-                  borderRadius: spacing.radius.md,
-                },
-              ]}
-            />
+            </View>
           ) : null}
 
-          <View style={styles.spacer} />
-          <Button label="Salvează" icon="checkmark" size="lg" loading={saving} onPress={() => void save()} />
-          {price <= 0 ? (
-            <Pressable onPress={() => navigation.navigate('UtilitySettings', { utilityId })} hitSlop={8}>
-              <Text variant="caption1" color="brand" style={styles.centerText}>
-                Setează prețul ca să vezi costul →
+          {candidates.length > 1 ? (
+            <View style={styles.chips}>
+              {candidates.slice(0, 4).map((c) => {
+                const selected = toInput(c.value) === value;
+                return (
+                  <Pressable
+                    key={c.value}
+                    onPress={() => {
+                      userEdited.current = true;
+                      setValue(toInput(c.value));
+                      void Haptics.selectionAsync();
+                    }}
+                    style={[
+                      styles.chip,
+                      {
+                        backgroundColor: selected ? colors.brand : colors.surface,
+                        borderColor: selected ? colors.brand : colors.border,
+                      },
+                    ]}
+                  >
+                    <Text variant="label" tabular style={{ color: selected ? colors.onBrand : colors.textPrimary }}>
+                      {toInput(c.value)}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+
+          <Text variant="subhead" color="secondary" tabular style={styles.centerText}>
+            {lastReading
+              ? `Anterior ${formatNumber(lastReading.value, 2)} · ${formatDate(lastReading.reading_date, 'd MMM')}`
+              : 'Prima citire — consumul se calculează de la următoarea'}
+          </Text>
+          {preview ? (
+            <Text
+              variant="headline"
+              tabular
+              style={{ color: preview.consumption < 0 ? colors.danger : colors.textPrimary }}
+            >
+              {preview.consumption >= 0 ? '+' : ''}
+              {formatNumber(preview.consumption, 2)} {unit}
+              {preview.cost != null ? `  ≈ ${formatCurrency(preview.cost, currency)}` : ''}
+            </Text>
+          ) : null}
+        </View>
+
+        <View style={[styles.dateCard, { backgroundColor: colors.surface, borderRadius: spacing.radius.lg }]}>
+          <DateField
+            label="Data citirii"
+            value={readingDateObj}
+            maximumDate={new Date()}
+            onChange={(d) => setReadingDate(format(d, DATE_FORMAT))}
+          />
+        </View>
+        <View style={[styles.meta, { gap: spacing.lg }]}>
+          {!showNote ? (
+            <Pressable onPress={() => setShowNote(true)} hitSlop={8} style={styles.metaItem}>
+              <Ionicons name="create-outline" size={16} color={colors.brand} />
+              <Text variant="label" color="brand">
+                Notă
               </Text>
             </Pressable>
           ) : null}
-        </ScrollView>
-      </KeyboardAvoidingView>
+        </View>
+        {showNote ? (
+          <TextInput
+            value={note}
+            onChangeText={setNote}
+            placeholder="Notă (opțional)"
+            placeholderTextColor={colors.textTertiary}
+            autoFocus
+            style={[
+              styles.note,
+              {
+                color: colors.textPrimary,
+                backgroundColor: colors.surface,
+                borderColor: colors.border,
+                borderRadius: spacing.radius.md,
+              },
+            ]}
+          />
+        ) : null}
+
+        <View style={styles.spacer} />
+        <Button label="Salvează" icon="checkmark" size="lg" loading={saving} onPress={() => void save()} />
+        {price <= 0 ? (
+          <Pressable onPress={() => navigation.navigate('UtilitySettings', { utilityId })} hitSlop={8}>
+            <Text variant="caption1" color="brand" style={styles.centerText}>
+              Setează prețul ca să vezi costul →
+            </Text>
+          </Pressable>
+        ) : null}
+      </SheetScrollView>
 
       <PhotoViewer
         uri={photoUri}
@@ -381,7 +375,7 @@ export function ReadingCaptureScreen() {
         title={utility.name}
         subtitle={value ? `${value} ${unit}` : undefined}
       />
-    </SafeAreaView>
+    </>
   );
 }
 

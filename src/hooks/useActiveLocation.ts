@@ -6,7 +6,6 @@ export function useActiveLocation() {
   const locations = useAppStore((s) => s.locations);
   const utilities = useAppStore((s) => s.utilities);
   const activeLocationId = useAppStore((s) => s.activeLocationId);
-  const setActiveLocation = useAppStore((s) => s.setActiveLocation);
   const isLoading = useAppStore((s) => s.isLoading);
 
   const activeLocation = useMemo(
@@ -19,7 +18,6 @@ export function useActiveLocation() {
     activeLocation,
     activeLocationId,
     utilities,
-    setActiveLocation,
     isLoading,
   };
 }

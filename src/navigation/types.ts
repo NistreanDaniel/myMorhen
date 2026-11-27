@@ -23,6 +23,7 @@ export type RootStackParamList = {
   LocationPicker: { locationId?: string } | undefined;
   LocationSettings: { locationId: string };
   ManageUtilities: undefined;
+  Notifications: undefined;
   AddUtility: undefined;
 };
 

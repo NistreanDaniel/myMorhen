@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { useLayoutEffect, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 import type { RouteProp } from '@react-navigation/native';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -20,8 +20,6 @@ export function LocationSettingsScreen() {
   const rootNav = useRootNavigation();
   const locations = useAppStore((s) => s.locations);
   const editLocation = useAppStore((s) => s.editLocation);
-  const removeLocation = useAppStore((s) => s.removeLocation);
-  const setActiveLocation = useAppStore((s) => s.setActiveLocation);
 
   const location = locations.find((l) => l.id === route.params.locationId);
   const [name, setName] = useState(location?.name ?? '');
@@ -50,23 +48,6 @@ export function LocationSettingsScreen() {
     stackNav.setOptions({ title: trimmed });
   };
 
-  const onDelete = () => {
-    Alert.alert('Șterge locația', 'Toate utilitățile și citirile asociate vor fi șterse.', [
-      { text: 'Anulează', style: 'cancel' },
-      {
-        text: 'Șterge',
-        style: 'destructive',
-        onPress: () => {
-          void (async () => {
-            await removeLocation(location.id);
-            void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-            rootNav.goBack();
-          })();
-        },
-      },
-    ]);
-  };
-
   return (
     <Screen scroll underNativeHeader>
       <SectionHeader title="Detalii" />
@@ -80,14 +61,6 @@ export function LocationSettingsScreen() {
           value={location.city ?? 'Nesetat'}
           onPress={() => rootNav.navigate('LocationPicker', { locationId: location.id })}
         />
-        <ListRow
-          label="Setează ca activă"
-          onPress={() => {
-            void setActiveLocation(location.id);
-            void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-          }}
-        />
-        <ListRow label="Șterge locația" destructive onPress={onDelete} showChevron={false} />
       </InsetGroupedList>
     </Screen>
   );

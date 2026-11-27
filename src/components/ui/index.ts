@@ -14,5 +14,6 @@ export { Screen } from './Screen';
 export { SectionHeader } from './SectionHeader';
 export { SegmentedControl } from './SegmentedControl';
 export { SheetHeader } from './SheetHeader';
+export { SheetScrollView } from './SheetScrollView';
 export { StatValue } from './StatValue';
 export { Text, type TextColor } from './Text';

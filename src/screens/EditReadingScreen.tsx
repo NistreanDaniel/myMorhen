@@ -4,9 +4,9 @@ import { useRoute } from '@react-navigation/native';
 import { format, parse } from 'date-fns';
 import * as Haptics from 'expo-haptics';
 import { useState } from 'react';
-import { Alert, Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Alert, Image, Pressable, StyleSheet, View } from 'react-native';
 
-import { Button, PhotoViewer, SectionHeader, SheetHeader, Text } from '@/components/ui';
+import { Button, PhotoViewer, SectionHeader, SheetHeader, SheetScrollView, Text } from '@/components/ui';
 import { ReadingFormFields } from '@/components/utility';
 import { parseReadingValue, readingFormSchema } from '@/forms/addReadingSchema';
 import { useMeterPhotoPicker } from '@/hooks/useMeterPhotoPicker';
@@ -132,65 +132,66 @@ export function EditReadingScreen() {
   };
 
   return (
-    <View style={[styles.fill, { backgroundColor: colors.bg }]}>
-      <SheetHeader
-        title="Editează citirea"
-        onCancel={() => navigation.goBack()}
-        actionLabel="Salvează"
-        onAction={onSave}
-        actionDisabled={saving}
-      />
-      <KeyboardAvoidingView style={styles.fill} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
-        <ScrollView contentContainerStyle={{ paddingBottom: spacing.xxl * 2 }} keyboardShouldPersistTaps="handled">
-          <SectionHeader title={utility.name} />
-          <ReadingFormFields
-            unit={utility.unit}
-            value={value}
-            onChangeValue={(next) => {
-              setValue(next);
-              setError(null);
-            }}
-            price={price}
-            onChangePrice={(next) => {
-              setPrice(next);
-              setError(null);
-            }}
-            date={parse(readingDate, DATE_FORMAT, new Date())}
-            onChangeDate={(d) => setReadingDate(format(d, DATE_FORMAT))}
-            note={note}
-            onChangeNote={setNote}
-            error={error ?? undefined}
+    <>
+      <SheetScrollView
+        header={
+          <SheetHeader
+            title="Editează citirea"
+            onCancel={() => navigation.goBack()}
+            actionLabel="Salvează"
+            onAction={onSave}
+            actionDisabled={saving}
           />
+        }
+      >
+        <SectionHeader title={utility.name} />
+        <ReadingFormFields
+          unit={utility.unit}
+          value={value}
+          onChangeValue={(next) => {
+            setValue(next);
+            setError(null);
+          }}
+          price={price}
+          onChangePrice={(next) => {
+            setPrice(next);
+            setError(null);
+          }}
+          date={parse(readingDate, DATE_FORMAT, new Date())}
+          onChangeDate={(d) => setReadingDate(format(d, DATE_FORMAT))}
+          note={note}
+          onChangeNote={setNote}
+          error={error ?? undefined}
+        />
 
-          <SectionHeader title="Poză" />
-          <View style={{ marginHorizontal: spacing.lg, gap: spacing.sm }}>
-            {photoUri ? (
-              <>
-                <Pressable
-                  onPress={() => setViewerOpen(true)}
-                  accessibilityRole="imagebutton"
-                  accessibilityLabel="Vezi poza contorului"
-                  style={[styles.photo, { borderRadius: spacing.radius.lg, backgroundColor: colors.surfaceMuted }]}
-                >
-                  <Image source={{ uri: photoUri }} style={styles.photoImage} resizeMode="cover" />
-                  <View style={styles.zoomHint}>
-                    <Ionicons name="expand" size={14} color="#FFFFFF" />
-                  </View>
-                </Pressable>
-                <View style={styles.actions}>
-                  <Button label="Înlocuiește" icon="camera" variant="secondary" style={styles.flex} onPress={() => void choosePhoto('camera')} />
-                  <Button label="Șterge" icon="trash-outline" variant="danger" style={styles.flex} onPress={() => setPhoto({ kind: 'removed' })} />
+        <SectionHeader title="Poză" />
+        <View style={{ marginHorizontal: spacing.lg, gap: spacing.sm }}>
+          {photoUri ? (
+            <>
+              <Pressable
+                onPress={() => setViewerOpen(true)}
+                accessibilityRole="imagebutton"
+                accessibilityLabel="Vezi poza contorului"
+                style={[styles.photo, { borderRadius: spacing.radius.lg, backgroundColor: colors.surfaceMuted }]}
+              >
+                <Image source={{ uri: photoUri }} style={styles.photoImage} resizeMode="cover" />
+                <View style={styles.zoomHint}>
+                  <Ionicons name="expand" size={14} color="#FFFFFF" />
                 </View>
-              </>
-            ) : (
+              </Pressable>
               <View style={styles.actions}>
-                <Button label="Fă poza" icon="camera" variant="secondary" style={styles.flex} onPress={() => void choosePhoto('camera')} />
-                <Button label="Din galerie" icon="images-outline" variant="secondary" style={styles.flex} onPress={() => void choosePhoto('library')} />
+                <Button label="Înlocuiește" icon="camera" variant="secondary" style={styles.flex} onPress={() => void choosePhoto('camera')} />
+                <Button label="Șterge" icon="trash-outline" variant="danger" style={styles.flex} onPress={() => setPhoto({ kind: 'removed' })} />
               </View>
-            )}
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
+            </>
+          ) : (
+            <View style={styles.actions}>
+              <Button label="Fă poza" icon="camera" variant="secondary" style={styles.flex} onPress={() => void choosePhoto('camera')} />
+              <Button label="Din galerie" icon="images-outline" variant="secondary" style={styles.flex} onPress={() => void choosePhoto('library')} />
+            </View>
+          )}
+        </View>
+      </SheetScrollView>
 
       <PhotoViewer
         uri={photoUri}
@@ -199,7 +200,7 @@ export function EditReadingScreen() {
         title={`${formatNumber(reading.value, 2)} ${utility.unit}`}
         subtitle={formatDate(reading.reading_date)}
       />
-    </View>
+    </>
   );
 }
 

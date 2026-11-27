@@ -5,6 +5,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { UpdateCard } from '@/components/home/UpdateCard';
 import { UtilityTile } from '@/components/home/UtilityTile';
 import { StaggeredEnter, WeatherCard } from '@/components/overview';
 import { Button, Card, StatValue, Text } from '@/components/ui';
@@ -97,7 +98,18 @@ export function HomeScreen() {
             </Text>
             <Ionicons name="chevron-down" size={14} color={colors.textSecondary} />
           </Pressable>
+          <Pressable
+            onPress={() => navigation.navigate('Notifications')}
+            hitSlop={8}
+            style={[styles.bell, { backgroundColor: colors.surface }]}
+            accessibilityRole="button"
+            accessibilityLabel="Notificări"
+          >
+            <Ionicons name="notifications-outline" size={20} color={colors.textPrimary} />
+          </Pressable>
         </View>
+
+        <UpdateCard />
 
         <StaggeredEnter index={0}>
           <View style={{ paddingHorizontal: spacing.xs, marginBottom: spacing.sm }}>
@@ -164,5 +176,6 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   topRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   location: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  bell: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
   cta: { flexDirection: 'row', alignItems: 'center', gap: 12 },
 });
